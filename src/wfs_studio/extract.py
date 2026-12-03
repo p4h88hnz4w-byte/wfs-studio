@@ -6,9 +6,18 @@ The runner reads an image and writes a folder. It does not modify the input.
 from __future__ import annotations
 
 import os
+import platform
 import shlex
+import subprocess
+import sys
 from dataclasses import dataclass
 from pathlib import Path
+
+CATALOG_BUILD_HINT = (
+    "See the Windows catalog setup in README.md, or set WFS_CATALOG to wfs-catalog.exe."
+    if sys.platform == "win32"
+    else "From the checkout, run scripts/build-catalog.sh."
+)
 
 
 @dataclass(frozen=True)
@@ -47,7 +56,20 @@ def build_args(request: ExtractRequest) -> list[str]:
 
 
 def format_command(args: list[str]) -> str:
-    return " ".join(shlex.quote(part) for part in args)
+    if platform.system() != "Windows":
+        return shlex.join(args)
+
+    def ps_literal(value: str) -> str:
+        # PowerShell treats typographic single quotes as string delimiters too.
+        return "'" + "".join(c * 2 if c in "'‘’‚‛" else c for c in value) + "'"
+
+    program, *arguments = args
+    # Pass the native command line as one string. This preserves trailing
+    # backslashes in quoted paths even in Windows PowerShell 5.1.
+    command = f"Start-Process -Wait -NoNewWindow -FilePath {ps_literal(program)}"
+    if arguments:
+        command += f" -ArgumentList {ps_literal(subprocess.list2cmdline(arguments))}"
+    return command
 
 
 @dataclass(frozen=True)
@@ -86,13 +108,17 @@ def catalog_binary(root: Path) -> Path | None:
     """Return the built catalog tool, or ``WFS_CATALOG`` when that file is executable."""
     override = os.environ.get("WFS_CATALOG", "").strip()
     if override:
-        path = Path(override).expanduser()
+        path = Path(override).expanduser().resolve()
         if path.is_file() and os.access(path, os.X_OK):
             return path
         return None
-    built = root / "native" / "wfs-catalog" / "build" / "wfs-catalog"
-    if built.is_file() and os.access(built, os.X_OK):
-        return built
+    name = "wfs-catalog.exe" if platform.system() == "Windows" else "wfs-catalog"
+    if getattr(sys, "frozen", False):
+        candidate = Path(sys.executable).resolve().parent / name
+    else:
+        candidate = root / "native" / "wfs-catalog" / "build" / name
+    if candidate.is_file() and os.access(candidate, os.X_OK):
+        return candidate
     return None
 
 

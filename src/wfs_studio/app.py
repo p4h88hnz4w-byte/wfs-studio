@@ -66,6 +66,7 @@ from wfs_studio.copy_job import (
     relative_archive_members,
 )
 from wfs_studio.extract import (
+    CATALOG_BUILD_HINT,
     CatalogRequest,
     ExtractRequest,
     append_extract_chunk,
@@ -888,7 +889,10 @@ class MainWindow(QMainWindow):
         form_host = QWidget()
         form = QFormLayout(form_host)
         self.input_edit = QLineEdit()
-        self.input_edit.setPlaceholderText("mlc image, USB image, or a device path such as /dev/disk4")
+        self.input_edit.setPlaceholderText(
+            "MLC or USB image file" if sys.platform == "win32"
+            else "mlc image, USB image, or a device path such as /dev/disk4"
+        )
         self.input_edit.textChanged.connect(self._refresh_command)
         form.addRow("Input", self._path_row(self.input_edit, self._browse_input, file_mode=True))
 
@@ -1842,7 +1846,7 @@ class MainWindow(QMainWindow):
         catalog = self._catalog_request()
         if catalog is None:
             lines.append(
-                "Catalog tool is not built. Run scripts/build-catalog.sh, then the command appears here."
+                "Catalog tool is not installed. " + CATALOG_BUILD_HINT
             )
         else:
             lines.append(format_command(build_catalog_args(catalog)))
@@ -1937,7 +1941,7 @@ class MainWindow(QMainWindow):
     def _start_catalog(self) -> None:
         binary = catalog_binary(self.root)
         if binary is None:
-            self._warn("Build the catalog tool first. From the checkout, run scripts/build-catalog.sh.")
+            self._warn("Catalog tool is not installed. " + CATALOG_BUILD_HINT)
             return
         fields = self._image_inputs()
         if fields is None:

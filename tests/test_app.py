@@ -17,6 +17,7 @@ from PySide6.QtWidgets import QApplication, QLabel, QMessageBox
 from wfs_studio import __version__
 from wfs_studio.app import CoverWorker, MainWindow, SizeItem, SizeWorker, apply_theme
 from wfs_studio.copy_job import CopyProgress
+from wfs_studio.extract import CATALOG_BUILD_HINT
 from wfs_studio.gametdb import parse_titles, remember_cover, remember_cover_miss
 from wfs_studio.icon import rgba_png
 from wfs_studio.titles import TitleRecord
@@ -593,7 +594,9 @@ def test_edit_menu_select_all_follows_the_tab(tmp_path: Path, monkeypatch):
     window.close()
 
 
-def test_copy_worker_archives_the_copied_title(tmp_path: Path):
+def test_copy_worker_archives_the_copied_title(tmp_path: Path, monkeypatch):
+    # Keep this a ZIP test even on Linux, where the default is 7z or tar.
+    monkeypatch.setattr("wfs_studio.saves.archive_format", lambda: "zip")
     folder = tmp_path / "title"
     (folder / "meta").mkdir(parents=True)
     (folder / "content").mkdir()
@@ -623,6 +626,7 @@ def test_copy_worker_archives_the_copied_title(tmp_path: Path):
 
 
 def test_select_all_saves_offers_an_archive(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr("wfs_studio.app.archive_format", lambda: "zip")
     profile = tmp_path / "dump" / "usr" / "save" / "00050000" / "10112200" / "user" / "80000001"
     profile.mkdir(parents=True)
     (profile / "save.dat").write_bytes(b"abc")
@@ -671,5 +675,5 @@ def test_catalog_button_shows_the_metadata_command(tmp_path: Path, monkeypatch):
     assert "plain" in catalog_lines[0]
     monkeypatch.delenv("WFS_CATALOG")
     window._refresh_command()
-    assert "build-catalog.sh" in window.command_preview.toPlainText()
+    assert CATALOG_BUILD_HINT in window.command_preview.toPlainText()
     window.close()

@@ -10,8 +10,10 @@ import json
 import platform
 import re
 import shutil
+import stat
 import subprocess
 import threading
+import zipfile
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -204,11 +206,11 @@ def scan_saves(source: Path, database: GameTdb | None = None) -> list[SaveRecord
 def archive_format(system: str | None = None) -> str:
     """Archive kind for this computer.
 
-    A Mac uses a zip, which is what Archive Utility writes. Linux uses 7z when
-    ``7z`` or ``7zz`` is installed, and a bzip2 tar otherwise.
+    macOS and Windows use ZIP. Linux uses 7z when ``7z`` or ``7zz`` is
+    installed, and a bzip2 tar otherwise.
     """
     name = (system if system is not None else platform.system()).lower()
-    if name == "darwin":
+    if name in {"darwin", "windows"}:
         return "zip"
     if shutil.which("7z") or shutil.which("7zz"):
         return "7z"
@@ -267,8 +269,7 @@ def write_save_archive(
     """Write the named folders into one archive next to, not inside, ``dest_root``.
 
     A name may be a nested relative directory, such as ``00050000/10112200``.
-    The archive is the same one the system uses: a zip on a Mac, and 7z or a
-    bzip2 tar on Linux.
+    The default is ZIP on macOS and Windows, and 7z or bzip2 tar on Linux.
     """
     if not folder_names:
         raise PathIssue("No folders to archive.")
@@ -289,14 +290,14 @@ def write_save_archive(
     if resolved.exists():
         resolved.unlink()
     if kind == "zip":
-        _run_archive(["ditto", "-c", "-k", "--keepParent", *names, str(resolved)], root)
+        _write_zip(root, names, resolved)
     elif kind == "7z":
         binary = shutil.which("7z") or shutil.which("7zz")
         if binary is None:
             raise PathIssue("7z is not installed.")
         _run_archive([binary, "a", "-t7z", "-bd", "-y", str(resolved), *names], root)
     else:
-        _run_archive(["tar", "-cjf", str(resolved), *names], root)
+        _run_archive(["tar", "-cjf", resolved.name, "-C", str(root), *names], resolved.parent)
     return resolved
 
 
@@ -305,6 +306,29 @@ def _resolve_new_file(path: Path) -> Path:
     if parent.exists():
         return parent.resolve() / path.name
     raise PathIssue(f"Cannot resolve {path}.")
+
+
+def _write_zip(root: Path, names: list[str], target: Path) -> None:
+    # Stream members instead of holding game data in memory. Do not follow
+    # symlinks or Windows junctions into folders outside the backup.
+    with zipfile.ZipFile(target, "x", zipfile.ZIP_DEFLATED, strict_timestamps=False) as archive:
+        pending = [root / name for name in reversed(names)]
+        seen: set[Path] = set()
+        while pending:
+            path = pending.pop()
+            if path in seen:
+                continue
+            seen.add(path)
+            info = path.lstat()
+            if stat.S_ISLNK(info.st_mode) or (
+                getattr(info, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)
+            ):
+                continue
+            if not (stat.S_ISDIR(info.st_mode) or stat.S_ISREG(info.st_mode)):
+                continue
+            archive.write(path, path.relative_to(root).as_posix())
+            if stat.S_ISDIR(info.st_mode):
+                pending.extend(sorted(path.iterdir(), reverse=True))
 
 
 def _is_inside(child: Path, parent: Path) -> bool:
