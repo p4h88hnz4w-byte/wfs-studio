@@ -63,6 +63,8 @@ def _ignored(name: str) -> bool:
 
 
 _FOLDER_UNSAFE = re.compile(r'[/\\:\x00-\x1f]')
+_WINDOWS_FOLDER_UNSAFE = re.compile(r'[<>"?*|]')
+_WINDOWS_DEVICE = re.compile(r'(CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³]|CONIN\$|CONOUT\$)', re.I)
 
 
 def planned_game_folders(names: list[str]) -> list[str]:
@@ -119,6 +121,8 @@ def _child_dirs(title: Path) -> list[str]:
 
 def game_folder_name(title: str, title_id: str) -> str:
     """Folder name for one title install. The title id keeps regions apart."""
+    if os.name == "nt":
+        title = _WINDOWS_FOLDER_UNSAFE.sub(" ", title)
     cleaned = " ".join(_FOLDER_UNSAFE.sub(" ", title).split()).strip(" .")
     if cleaned in {"", ".", ".."}:
         cleaned = "Untitled"
@@ -127,6 +131,8 @@ def game_folder_name(title: str, title_id: str) -> str:
     room = 120 - len(suffix)
     if len(cleaned) > room:
         cleaned = cleaned[: max(room, 1)].rstrip(" .") or "Untitled"
+    if os.name == "nt" and _WINDOWS_DEVICE.fullmatch(f"{cleaned}{suffix}".split(".", 1)[0].rstrip()):
+        cleaned = "_" + cleaned[: max(0, room - 1)]
     return f"{cleaned}{suffix}"
 
 

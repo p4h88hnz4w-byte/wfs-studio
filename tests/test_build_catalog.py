@@ -1,7 +1,12 @@
 import os
 import stat
 import subprocess
+import sys
 from pathlib import Path
+
+import pytest
+
+pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="Exercises Unix shell/compiler fixtures")
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "build-catalog.sh"

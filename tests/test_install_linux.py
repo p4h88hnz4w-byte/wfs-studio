@@ -5,6 +5,8 @@ from pathlib import Path
 
 import pytest
 
+pytestmark = pytest.mark.skipif(platform.system() == "Windows", reason="Exercises the Unix shell installer")
+
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "install-linux.sh"
 

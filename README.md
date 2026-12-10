@@ -1,6 +1,6 @@
 # WFS Studio
 
-WFS Studio is a desktop program for your own Wii U backups. It is inspired by [Wii Backup Manager](https://wiibackupmanager.co.uk/), and it is for Mac and Linux. (Sorry PC, Places Traffic Cone on head, your just not part of the group anymore) It is a Python window around the official [wfs-tools](https://github.com/koolkdev/wfs-tools) v1.2.3 wfs-extract, plus a copier for extracted titles and saves. Its intended for Copying a Wii U hard drive into a backup, or into folders [Cemu](https://cemu.info/) can open.
+WFS Studio is a desktop program for your own Wii U backups. It runs on macOS, Linux, and native Windows x64. Inspired by [Wii Backup Manager](https://wiibackupmanager.co.uk/), it wraps the official [wfs-tools](https://github.com/koolkdev/wfs-tools) v1.2.3 `wfs-extract` and copies extracted titles and saves into backup folders or folders [Cemu](https://cemu.info/) can open.
 
 `CHANGELOG.md` is the record of what has been built.
 
@@ -12,14 +12,14 @@ source .venv/bin/activate
 python -m wfs_studio
 ```
 
-The first time, create the virtualenv as in Setup below.
+The first time, create the virtualenv as in Setup below. On Windows, use the [PowerShell instructions](#windows-x64-native) instead.
 
 ## Titles tab
 
 1. Choose the extracted dump, a `usr/title` folder, or one title folder.
 2. Scan. Names come from `longname_*` in `meta/meta.xml`. A game, its update, and its DLC that share the same low title id appear on one row. The Kind column lists the parts that are present, and the size is their total. Checking that row selects every part. A demo or a system title stays on its own row. Each row shows the base title's `meta/iconTex.tga` beside the name. The Region column reads the title's region bits: USA is NTSC-U, EUR is PAL (Europe, and Australian consoles, which use the EUR region), and JPN is NTSC-J. USA+EUR means the title is allowed on both. The folder layout is the same for each, and the title id keeps those copies apart. In a code such as `WUP-P-APKE`, the `P` is the package type. The region letter is the `E` in `APKE`. Sizes are measured a few titles at a time and remembered in `cache/title-sizes.json`. Recount sizes measures them again.
 3. Download GameTDB, or choose a `wiiutdb.zip` you already have. The zip stays compressed in `cache/wiiutdb.zip`. The app reads `wiiutdb.xml` from inside it. A plain `cache/wiiutdb.txt` is used only when no zip is available. A product code such as `WUP-P-APKE` matches GameTDB id `APKE01`. Banner zip reads `<id>.png` from a cover archive you already have. Without one, disc pictures are saved under `cache/covers/` after a download. If there is no banner and no disc, the pane shows `meta/iconTex.tga` from that title. A disc that arrives later replaces the icon.
-4. Check the titles, or use Select all (the button, or Edit → Select all). Select all checks every title, including rows hidden by the filter. Check visible checks only the rows on screen. Checking every title asks where to write an archive: a zip on a Mac, and 7z or a bzip2 tar on Linux. The archive is written after the copy and sits outside the destination folder. A partial selection copies only the checked titles.
+4. Check the titles, or use Select all (the button, or Edit → Select all). Select all checks every title, including rows hidden by the filter. Check visible checks only the rows on screen. Checking every title asks where to write an archive: ZIP on macOS and Windows, and 7z or a bzip2 tar on Linux. The archive is written after the copy and sits outside the destination folder. A partial selection copies only the checked titles.
 
 Game data copy is on by default. Each title is written to `Title Name [00050000-lowid]/`, and `usr/save` is not included. A grouped row still writes one folder per part, so the update and the DLC stay out of the base game's folder. The window then checks that the destination file count and byte total match the source. Turn the option off to keep the path relative to the scanned folder, for example `usr/title/00050000/101DF400/...`. Files that already exist at the destination with the same size are skipped. A different size is replaced.
 
@@ -31,7 +31,7 @@ Backs up saves onto this computer in the layout used by [SaveMii](https://github
 
 1. The source is the folder chosen on the Titles tab. That can be the dump, `usr`, `usr/save`, or one high id such as `usr/save/00050000`.
 2. Scan saves. `usr/save/system` is skipped.
-3. Check the saves, or press Select all. Edit → Select all does the same thing while this tab is in front. Choosing every save asks where to write an archive: a zip on a Mac, and 7z or a bzip2 tar on Linux.
+3. Check the saves, or press Select all. Edit → Select all does the same thing while this tab is in front. Choosing every save asks where to write an archive: ZIP on macOS and Windows, and 7z or a bzip2 tar on Linux.
 4. Choose a backup folder and start the backup. The archive is written after the SaveMii folders.
 
 Each save is written to `Title Name [00050000-lowid]/0/` with the profile folders, `common` when the game has it, `savemii_saveinfo.xml`, and `savemiiMeta.json`. The next backup of that title uses slot `1`, then the next free slot through `255`. Check the USB box when the dump came from a USB drive so the metadata says `USB` instead of `NAND`.
@@ -42,7 +42,7 @@ To restore on a Wii U, copy that folder to `sd:/wiiu/backups` and use SaveMii th
 
 Catalog titles reads `/usr/title` and writes `meta/meta.xml` and `iconTex.tga` into the output folder. Point the Titles tab at that folder to browse the list. It reads an image. An extracted title folder is already decrypted, and this pass does not open it. Start extract runs official `wfs-extract` and writes the dump path you enter. The input stays as it is. Edit → Select all, while this tab is in front, selects the whole log.
 
-The catalog tool is built with `scripts/build-catalog.sh` (or `make catalog`). That script checks out `wfslib` and does not clone vcpkg. On a Mac the build needs Homebrew `cmake`, `boost`, and `cryptopp`. On Linux, GCC 14 is required. On Arch the other build packages are `cmake`, `boost`, and `crypto++`. The built program is `native/wfs-catalog/build/wfs-catalog`.
+The catalog tool is built with `scripts/build-catalog.sh` (or `make catalog` on macOS/Linux). That script checks out `wfslib` and does not clone vcpkg. On a Mac the build needs Homebrew `cmake`, `boost`, and `cryptopp`. On Linux, GCC 14 is required. On Arch the other build packages are `cmake`, `boost`, and `crypto++`. The built program is `native/wfs-catalog/build/wfs-catalog` (`wfs-catalog.exe` on Windows).
 
 | Type | Keys | Typical input |
 | --- | --- | --- |
@@ -100,7 +100,7 @@ Each person supplies their own console data. This repository does not include a 
 
 A full USB or MLC extract can be hundreds of gigabytes. Pick a destination with enough free space.
 
-Reading a raw USB device may require an administrator shell. The window shows the exact command so you can run it yourself with the privileges you choose. The app does not request them.
+On macOS and Linux, reading a raw USB device may require an administrator shell. The window shows the command so you can run it yourself with the privileges you choose. The app does not request them. On native Windows, use image files rather than raw devices in the GUI.
 
 ## Setup
 
@@ -132,9 +132,41 @@ An empty working directory is a shallow clone of this repo plus the `wfs-tools` 
 
 The installer reads the distro before it asks where to install. Omarchy reports itself as `omarchy` and uses the Arch packages. 32-bit x86 is refused. The Linux `wfs-extract` build used here is the x86_64 one. On Ubuntu 24.04 and on Omarchy 4.5.0 the window opened through Wayland with the PulseAudio default, and it closed with the window. Omarchy was Python 3.14 with PySide 6.12.
 
-### Windows, through WSL
+### Windows x64 (native)
 
-On Windows, the window is still this Linux program, running inside WSL2. There is no Windows build.
+Install 64-bit x86 Python 3.10 or newer and Git. In PowerShell:
+
+```powershell
+git clone https://github.com/bendevnull/wfs-studio.git
+cd wfs-studio
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e .
+.\.venv\Scripts\python.exe -m wfs_studio
+```
+
+On the Extract tab, click **Download wfs-tools v1.2.3** to download and verify the official Windows extractor. You can also run `.\.venv\Scripts\python.exe -m wfs_studio.binaries`. The command preview is for PowerShell. Native Windows extraction and cataloging take local image files; the upstream tools use narrow Windows paths, so use ASCII paths for the image, keys, and output if non-ASCII paths fail.
+
+**Optional: Catalog titles.** Install [MSYS2](https://www.msys2.org/). In its **UCRT64** shell (not Git Bash), change to the same checkout and run:
+
+```bash
+pacman -S --needed git mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,boost,crypto++}
+bash scripts/build-catalog.sh
+```
+
+The app finds `native/wfs-catalog/build/wfs-catalog.exe` automatically. MSYS2 is a build dependency only; neither WSL nor MSYS2 is needed to run the result. You can set `WFS_CATALOG` to an alternate catalog executable.
+
+**Optional: Portable app.** After building the catalog, run from PowerShell:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -e '.[pack]'
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-windows.ps1
+```
+
+Launch `dist\WFS Studio\WFS Studio.exe`. Keep the whole folder together. It includes the catalog tool; the official extractor is downloaded separately by the app. This builds locally and does not publish a release.
+
+### Windows, through WSL (alternative)
+
+This option runs the Linux app inside WSL2 instead of installing the native Windows app.
 
 Supported: Ubuntu 22.04 or newer, Debian 12 or newer, Fedora 39 or newer, and Arch, on WSL2 with WSLg. WSLg is the Windows 11 desktop integration. WSL1 cannot open the window. The distro has to be x86_64, because the official `wfs-extract` build used here is the Linux x86_64 one. 32-bit x86 is refused.
 
